@@ -1,0 +1,79 @@
+import React, { useCallback, useState } from "react";
+import { Alert, FlatList, RefreshControl } from "react-native";
+import { useFocusEffect } from "@react-navigation/native";
+import * as WebBrowser from "expo-web-browser";
+import { supabase } from "../supabase";
+import { Button, Card, fail, H, Input, Muted, when } from "../ui";
+
+function useList<T>(load: () => PromiseLike<{ data: T[] | null; error: unknown }>) {
+  const [rows, setRows] = useState<T[]>([]); const [busy, setBusy] = useState(false);
+  const refresh = useCallback(async () => {
+    setBusy(true); const { data, error } = await load(); if (error) fail(error); setRows(data ?? []); setBusy(false);
+  }, []);
+  useFocusEffect(useCallback(() => { refresh(); }, [refresh]));
+  return { rows, busy, refresh };
+}
+
+export function Trips() {
+  const [q, setQ] = useState("");
+  const { rows, busy, refresh } = useList<any>(() => supabase.from("trip_listing").select("*").order("depart_at"));
+  const shown = rows.filter((t) => `${t.origin} ${t.destination}`.toLowerCase().includes(q.toLowerCase()));
+
+  const book = (tripId: string, method: "online" | "cash") =>
+    supabase.rpc("book_trip", { p_trip: tripId, p_method: method }).then(({ error }) => {
+      if (error) return fail(error);
+      Alert.alert("Requested", "The driver will accept or decline. Pay from My bookings once accepted.");
+    });
+
+  return (
+    <FlatList data={shown} keyExtractor={(t) => t.id} contentContainerStyle={{ padding: 16, paddingTop: 60 }}
+      refreshControl={<RefreshControl refreshing={busy} onRefresh={refresh} />}
+      ListHeaderComponent={<><H>Available rides</H><Input placeholder="Search from / to" value={q} onChangeText={setQ} /></>}
+      ListEmptyComponent={<Muted>No rides yet. Pull to refresh.</Muted>}
+      renderItem={({ item: t }) => (
+        <Card>
+          <H>{t.origin} → {t.destination}</H>
+          <Muted>{when(t.depart_at)} · {t.seats_left} seat(s) · {t.driver_name} ({t.car_make})</Muted>
+          <H>{Number(t.price_omr).toFixed(3)} OMR</H>
+          <Button title="Book with online payment" onPress={() => book(t.id, "online")} />
+          <Button title="Book, pay cash" kind="ghost" onPress={() => book(t.id, "cash")} />
+        </Card>
+      )} />
+  );
+}
+
+export function MyBookings() {
+  const uid = useSession_uid();
+  const { rows, busy, refresh } = useList<any>(() => supabase.from("booking_details").select("*").eq("rider_id", uid).order("depart_at", { ascending: false }));
+
+  const pay = async (id: string) => {
+    try {
+      const { data, error } = await supabase.functions.invoke("create-thawani-session", { body: { booking_id: id } });
+      if (error) throw error;
+      await WebBrowser.openBrowserAsync(data.url);
+      const r = await supabase.functions.invoke("check-payment", { body: { booking_id: id } });
+      Alert.alert(r.data?.paid ? "Payment received" : "Not paid yet", r.data?.paid ? "You're all set." : "If you paid, tap Refresh in a minute.");
+      refresh();
+    } catch (e) { fail(e); }
+  };
+  const cancel = (id: string) => supabase.rpc("cancel_booking", { p_booking: id }).then(({ error }) => (error ? fail(error) : refresh()));
+
+  return (
+    <FlatList data={rows} keyExtractor={(b) => b.id} contentContainerStyle={{ padding: 16, paddingTop: 60 }}
+      refreshControl={<RefreshControl refreshing={busy} onRefresh={refresh} />}
+      ListHeaderComponent={<H>My bookings</H>} ListEmptyComponent={<Muted>No bookings yet.</Muted>}
+      renderItem={({ item: b }) => (
+        <Card>
+          <H>{b.origin} → {b.destination}</H>
+          <Muted>{when(b.depart_at)} · {b.driver_name}</Muted>
+          <Muted>{Number(b.price_omr).toFixed(3)} OMR · {b.pay_method} · {b.status} · {b.pay_status}</Muted>
+          {b.status === "accepted" && b.pay_method === "online" && b.pay_status === "unpaid" && <Button title="Pay now" onPress={() => pay(b.id)} />}
+          {b.status === "accepted" && b.pay_method === "cash" && <Muted>Pay the driver in cash.</Muted>}
+          {(b.status === "requested" || (b.status === "accepted" && b.pay_status === "unpaid")) && <Button title="Cancel" kind="danger" onPress={() => cancel(b.id)} />}
+        </Card>
+      )} />
+  );
+}
+
+import { useSession } from "../session";
+function useSession_uid() { return useSession().session!.user.id; }
