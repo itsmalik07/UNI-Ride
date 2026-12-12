@@ -35,4 +35,10 @@ Supabase (from repo root; project ref `fnrociojyoimkyfhmiub`): `npx supabase db 
 - Trip `price_omr` is `numeric(6,3)`; Thawani needs integer baisa.
 - Edge function secrets: `THAWANI_SECRET_KEY`, `THAWANI_PUBLISHABLE_KEY`, `THAWANI_WEBHOOK_SECRET`, `PAY_SUCCESS_URL`, `PAY_CANCEL_URL`, optional `THAWANI_ENV`.
 - App env in `app/.env` (git-ignored): `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_KEY`.
-- Code comments marked `shortcut:` or noted in migrations mark known limits (typed trip dates instead of a picker, placeholder university list).
+- Code comments marked `shortcut:` or noted in migrations mark known limits (e.g. placeholder university list).
+
+## Deployment notes (UAT setup)
+- Supabase CLI here defaults to a local stack: pass `--remote` to `db push`, and `--yes` for hosted changes. On Windows PowerShell use `npx.cmd`.
+- `THAWANI_WEBHOOK_SECRET` is a random value we generated, kept in git-ignored `supabase/.secrets.local` (Supabase cannot show it back). Thawani's merchant portal has its own webhook URL + secret fields: they must hold this same value and `https://fnrociojyoimkyfhmiub.supabase.co/functions/v1/thawani-webhook`. Not registered yet; payments still work without it because the app calls `check-payment` after the browser closes. Rotate: `supabase secrets set THAWANI_WEBHOOK_SECRET=...`, then update the portal.
+- `PAY_SUCCESS_URL` / `PAY_CANCEL_URL` are currently Thawani's sample pages (`https://thw.om/success`, `/cancel`). Our own pages are in `docs/` (GitHub Pages serves only `/` or `/docs`) (static, any https host works). To switch: host `docs/`, then `supabase secrets set PAY_SUCCESS_URL=... PAY_CANCEL_URL=...`. No redeploy needed.
+- Email OTP: Supabase dashboard > Authentication > Email Templates > "Confirm signup" body must contain `{{ .Token }}`.
