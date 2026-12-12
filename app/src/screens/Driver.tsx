@@ -1,5 +1,6 @@
 import React, { useCallback, useState } from "react";
-import { Alert, FlatList, RefreshControl, ScrollView } from "react-native";
+import { Alert, FlatList, Platform, RefreshControl, ScrollView } from "react-native";
+import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { useFocusEffect } from "@react-navigation/native";
 import { supabase } from "../supabase";
 import { useSession } from "../session";
@@ -8,22 +9,21 @@ import { Button, Card, fail, H, Input, Muted, when } from "../ui";
 export function PostTrip() {
   const { session, driver } = useSession();
   const [origin, setOrigin] = useState(""); const [destination, setDestination] = useState("");
-  const [at, setAt] = useState(""); const [seats, setSeats] = useState(String(driver?.seats ?? 3)); const [price, setPrice] = useState("");
+  const [at, setAt] = useState<Date | null>(null); const [seats, setSeats] = useState(String(driver?.seats ?? 3)); const [price, setPrice] = useState("");
 
   const submit = async () => {
-    // shortcut: typed date "2026-12-18 17:30" instead of a picker, swap in a picker if students struggle
-    const when_ = new Date(at.replace(" ", "T"));
     const n = parseInt(seats, 10); const p = parseFloat(price);
     if (!origin.trim() || !destination.trim()) return fail(new Error("Enter from and to"));
-    if (isNaN(when_.getTime()) || when_ <= new Date()) return fail(new Error("Enter a future date like 2026-12-18 17:30"));
+    // Android's time picker ignores minimumDate, so a past time on today is still possible
+    if (!at || at <= new Date()) return fail(new Error("Pick a future date and time"));
     if (!(n >= 1 && n <= 8)) return fail(new Error("Seats must be 1-8"));
     if (!(p >= 0.1)) return fail(new Error("Price must be at least 0.100 OMR (Thawani minimum)"));
     const { error } = await supabase.from("trips").insert({
-      driver_id: session!.user.id, origin: origin.trim(), destination: destination.trim(), depart_at: when_.toISOString(),
+      driver_id: session!.user.id, origin: origin.trim(), destination: destination.trim(), depart_at: at.toISOString(),
       seats_total: n, seats_left: n, price_omr: p,
     });
     if (error) return fail(error);
-    setOrigin(""); setDestination(""); setAt(""); setPrice("");
+    setOrigin(""); setDestination(""); setAt(null); setPrice("");
     Alert.alert("Trip posted");
   };
 
@@ -32,7 +32,11 @@ export function PostTrip() {
       <H>Post a trip</H>
       <Input placeholder="From (e.g. Seeb)" value={origin} onChangeText={setOrigin} autoCapitalize="words" />
       <Input placeholder="To (e.g. SQU)" value={destination} onChangeText={setDestination} autoCapitalize="words" />
-      <Input placeholder="Date & time: 2026-12-18 17:30" value={at} onChangeText={setAt} />
+      {Platform.OS === "ios"
+        ? <DateTimePicker value={at ?? new Date()} mode="datetime" display="compact" minimumDate={new Date()} onValueChange={(_, d) => setAt(d)} />
+        : <Button kind="ghost" title={at ? when(at.toISOString()) : "Pick date & time"} onPress={() =>
+            DateTimePickerAndroid.open({ value: at ?? new Date(), mode: "date", minimumDate: new Date(), onValueChange: (_, d) =>
+              DateTimePickerAndroid.open({ value: d, mode: "time", onValueChange: (_, t) => setAt(t) }) })} />}
       <Input placeholder="Seats" value={seats} onChangeText={setSeats} keyboardType="number-pad" />
       <Input placeholder="Price per seat (OMR)" value={price} onChangeText={setPrice} keyboardType="decimal-pad" />
       <Button title="Post trip" onPress={submit} />
