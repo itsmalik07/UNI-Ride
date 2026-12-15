@@ -29,11 +29,16 @@ export function Trips() {
   const { rows, busy, refresh } = useList<any>(() => supabase.from("trip_listing").select("*").order("depart_at"));
   const shown = [...rows, ...DEMO_RIDES()].filter((t) => `${t.origin} ${t.destination}`.toLowerCase().includes(q.toLowerCase()));
 
-  const book = (tripId: string, method: "online" | "cash") =>
+  const send = (tripId: string, method: "online" | "cash") =>
     supabase.rpc("book_trip", { p_trip: tripId, p_method: method }).then(({ error }) => {
       if (error) return fail(error);
       Alert.alert("Requested", "The driver will accept or decline. Pay from My bookings once accepted.");
     });
+  const book = (tripId: string, method: "online" | "cash") =>
+    Alert.alert("Send booking request?", `Send the driver a booking request (${method === "online" ? "online payment" : "cash"})? You can pay once they accept.`, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Send request", onPress: () => send(tripId, method) },
+    ]);
 
   return (
     <FlatList data={shown} keyExtractor={(t) => t.id} contentContainerStyle={{ padding: 16, paddingTop: 60 }}
@@ -69,7 +74,11 @@ export function MyBookings() {
       refresh();
     } catch (e) { fail(e); }
   };
-  const cancel = (id: string) => supabase.rpc("cancel_booking", { p_booking: id }).then(({ error }) => (error ? fail(error) : refresh()));
+  const cancel = (id: string) =>
+    Alert.alert("Cancel booking?", "Do you want to cancel this booking?", [
+      { text: "Keep booking", style: "cancel" },
+      { text: "Cancel booking", style: "destructive", onPress: () => supabase.rpc("cancel_booking", { p_booking: id }).then(({ error }) => (error ? fail(error) : refresh())) },
+    ]);
 
   return (
     <FlatList data={rows} keyExtractor={(b) => b.id} contentContainerStyle={{ padding: 16, paddingTop: 60 }}
