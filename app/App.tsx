@@ -9,16 +9,22 @@ import Auth from "./src/screens/Auth";
 import Verify from "./src/screens/Verify";
 import { MyBookings, Trips } from "./src/screens/Rider";
 import { PostTrip, Requests } from "./src/screens/Driver";
-import { Button, colors, Spinner } from "./src/ui";
+import { Button, colors, Muted, Spinner } from "./src/ui";
 import { View } from "react-native";
 
 const Tab = createBottomTabNavigator();
 const Logout = () => <View style={{ padding: 20, paddingTop: 80 }}><Button title="Log out" kind="ghost" onPress={() => supabase.auth.signOut()} /></View>;
 
 function Root() {
-  const { session, profile, driver, loading } = useSession();
+  const { session, profile, driver, loading, error, reload } = useSession();
   if (loading) return <Spinner />;
-  if (!session || !profile) return <Auth />;
+  if (!session) return <Auth />;
+  if (!profile) return (
+    <View style={{ padding: 20, paddingTop: 80 }}>
+      <Muted>Logged in, but profile failed to load: {error || "loading..."}</Muted>
+      <Button title="Retry" onPress={reload} /><Button title="Log out" kind="ghost" onPress={() => supabase.auth.signOut()} />
+    </View>
+  );
   const approved = profile.status === "approved" && (profile.role === "rider" || driver?.status === "approved");
   if (!approved) return <Verify />;
   return (

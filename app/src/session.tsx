@@ -11,7 +11,7 @@ export type DriverDetails = {
   status: "pending" | "approved" | "rejected";
 };
 
-type Ctx = { session: Session | null; profile: Profile | null; driver: DriverDetails | null; loading: boolean; reload: () => Promise<void> };
+type Ctx = { session: Session | null; profile: Profile | null; driver: DriverDetails | null; loading: boolean; error: string; reload: () => Promise<void> };
 const C = createContext<Ctx>(null as never);
 export const useSession = () => useContext(C);
 
@@ -20,10 +20,12 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [driver, setDriver] = useState<DriverDetails | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   async function load(s: Session | null) {
     if (!s) { setProfile(null); setDriver(null); return; }
-    const { data: p } = await supabase.from("profiles").select("*").eq("id", s.user.id).maybeSingle();
+    const { data: p, error: e } = await supabase.from("profiles").select("*").eq("id", s.user.id).maybeSingle();
+    setError(e?.message ?? (p ? "" : "No profile row for this user"));
     setProfile(p);
     if (p?.role === "driver") {
       const { data: d } = await supabase.from("driver_details").select("*").eq("profile_id", s.user.id).maybeSingle();
@@ -37,5 +39,5 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     return () => sub.subscription.unsubscribe();
   }, []);
 
-  return <C.Provider value={{ session, profile, driver, loading, reload: () => load(session) }}>{children}</C.Provider>;
+  return <C.Provider value={{ session, profile, driver, loading, error, reload: () => load(session) }}>{children}</C.Provider>;
 }

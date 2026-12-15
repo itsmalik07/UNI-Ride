@@ -52,7 +52,7 @@ export default function Auth() {
         </>
       ) : (
         <>
-          <Muted>We emailed a 6-digit code to {email}.</Muted>
+          <Muted>We emailed a code to {email}.</Muted>
           <Input placeholder="Code" value={code} onChangeText={setCode} keyboardType="number-pad" />
           <Button title="Verify email" onPress={verify} disabled={busy} />
         </>
