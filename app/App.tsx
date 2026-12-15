@@ -33,7 +33,8 @@ function Root() {
         {profile.role === "rider" ? (
           <><Tab.Screen name="Find a ride" component={Trips} /><Tab.Screen name="My bookings" component={MyBookings} /></>
         ) : (
-          <><Tab.Screen name="Post trip" component={PostTrip} /><Tab.Screen name="Requests" component={Requests} /></>
+          <><Tab.Screen name="Post trip" component={PostTrip} /><Tab.Screen name="Requests" component={Requests} />
+            <Tab.Screen name="Find a ride" component={Trips} /><Tab.Screen name="My bookings" component={MyBookings} /></>
         )}
         <Tab.Screen name="Account" component={Logout} />
       </Tab.Navigator>
