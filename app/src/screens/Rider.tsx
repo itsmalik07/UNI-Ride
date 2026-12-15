@@ -64,6 +64,11 @@ export function MyBookings() {
   const uid = useSession_uid();
   const { rows, busy, refresh } = useList<any>(() => supabase.from("booking_details").select("*").eq("rider_id", uid).order("depart_at", { ascending: false }));
 
+  const [showOld, setShowOld] = useState(false);
+  const isOld = (b: any) => b.status === "cancelled" || b.status === "declined";
+  const old = rows.filter(isOld).length;
+  const shown = showOld ? rows : rows.filter((b) => !isOld(b));
+
   const pay = async (id: string) => {
     try {
       const { data, error } = await supabase.functions.invoke("create-thawani-session", { body: { booking_id: id } });
@@ -81,9 +86,10 @@ export function MyBookings() {
     ]);
 
   return (
-    <FlatList data={rows} keyExtractor={(b) => b.id} contentContainerStyle={{ padding: 16, paddingTop: 60 }}
+    <FlatList data={shown} keyExtractor={(b) => b.id} contentContainerStyle={{ padding: 16, paddingTop: 60 }}
       refreshControl={<RefreshControl refreshing={busy} onRefresh={refresh} />}
       ListHeaderComponent={<H>My bookings</H>} ListEmptyComponent={<Muted>No bookings yet.</Muted>}
+      ListFooterComponent={old > 0 ? <Button kind="ghost" title={showOld ? "Hide cancelled & declined" : `Show cancelled & declined (${old})`} onPress={() => setShowOld(!showOld)} /> : undefined}
       renderItem={({ item: b }) => (
         <Card>
           <H>{b.origin} → {b.destination}</H>

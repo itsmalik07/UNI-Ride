@@ -57,13 +57,19 @@ export function Requests() {
   }, [uid]);
   useFocusEffect(useCallback(() => { refresh(); }, [refresh]));
 
+  const [showOld, setShowOld] = useState(false);
+  const isOld = (b: any) => b.status === "cancelled" || b.status === "declined";
+  const old = rows.filter(isOld).length;
+  const shown = showOld ? rows : rows.filter((b) => !isOld(b));
+
   const act = (fn: string, args: object) => supabase.rpc(fn, args).then(({ error }) => (error ? fail(error) : refresh()));
 
   return (
-    <FlatList data={rows} keyExtractor={(b) => b.id} contentContainerStyle={{ padding: 16, paddingTop: 60 }}
+    <FlatList data={shown} keyExtractor={(b) => b.id} contentContainerStyle={{ padding: 16, paddingTop: 60 }}
       refreshControl={<RefreshControl refreshing={busy} onRefresh={refresh} />}
       ListHeaderComponent={<><H>Ride requests</H><Card><Muted>Owed to you (paid online, weekly payout)</Muted><H>{bal.toFixed(3)} OMR</H></Card></>}
       ListEmptyComponent={<Muted>No requests yet.</Muted>}
+      ListFooterComponent={old > 0 ? <Button kind="ghost" title={showOld ? "Hide cancelled & declined" : `Show cancelled & declined (${old})`} onPress={() => setShowOld(!showOld)} /> : undefined}
       renderItem={({ item: b }) => (
         <Card>
           <H>{b.origin} → {b.destination}</H>
