@@ -21,6 +21,7 @@ export async function thawani(path: string, init?: RequestInit) {
 }
 
 // Ask Thawani (never trust the client or the webhook body alone), then mark the booking paid.
+// Paid is recorded even if the booking was cancelled meanwhile (money was taken): view refunds_due lists those.
 export async function settle(bookingId: string): Promise<boolean> {
   const db = admin();
   const { data: b } = await db.from("bookings").select("id, thawani_session_id, pay_status").eq("id", bookingId).single();
