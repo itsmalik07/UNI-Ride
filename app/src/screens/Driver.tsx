@@ -86,3 +86,34 @@ export function Requests() {
       )} />
   );
 }
+
+export function MyTrips() {
+  const uid = useSession().session!.user.id;
+  const [rows, setRows] = useState<any[]>([]); const [busy, setBusy] = useState(false);
+  const refresh = useCallback(async () => {
+    setBusy(true);
+    const { data, error } = await supabase.from("trips").select("*").eq("driver_id", uid).order("depart_at", { ascending: false });
+    if (error) fail(error); setRows(data ?? []); setBusy(false);
+  }, [uid]);
+  useFocusEffect(useCallback(() => { refresh(); }, [refresh]));
+
+  const cancel = (id: string) =>
+    Alert.alert("Cancel trip?", "All booking requests and accepted bookings on this trip will be cancelled. Riders who already paid online are refunded by UNI Ride.", [
+      { text: "Keep trip", style: "cancel" },
+      { text: "Cancel trip", style: "destructive", onPress: () => supabase.rpc("cancel_trip", { p_trip: id }).then(({ error }) => (error ? fail(error) : refresh())) },
+    ]);
+
+  return (
+    <FlatList data={rows} keyExtractor={(t) => t.id} contentContainerStyle={{ padding: 16, paddingTop: 60 }}
+      refreshControl={<RefreshControl refreshing={busy} onRefresh={refresh} />}
+      ListHeaderComponent={<H>My trips</H>} ListEmptyComponent={<Muted>No trips yet.</Muted>}
+      renderItem={({ item: t }) => (
+        <Card>
+          <H>{t.origin} → {t.destination}</H>
+          <Muted>{when(t.depart_at)}</Muted>
+          <Muted>{Number(t.price_omr).toFixed(3)} OMR · {t.seats_left}/{t.seats_total} seats left · {t.status}</Muted>
+          {t.status === "open" && <Button title="Cancel trip" kind="danger" onPress={() => cancel(t.id)} />}
+        </Card>
+      )} />
+  );
+}

@@ -8,7 +8,7 @@ import { supabase } from "./src/supabase";
 import Auth from "./src/screens/Auth";
 import Verify from "./src/screens/Verify";
 import { MyBookings, Trips } from "./src/screens/Rider";
-import { PostTrip, Requests } from "./src/screens/Driver";
+import { MyTrips, PostTrip, Requests } from "./src/screens/Driver";
 import { Button, colors, Muted, Spinner } from "./src/ui";
 import { View } from "react-native";
 
@@ -33,7 +33,7 @@ function Root() {
         {profile.role === "rider" ? (
           <><Tab.Screen name="Find a ride" component={Trips} /><Tab.Screen name="My bookings" component={MyBookings} /></>
         ) : (
-          <><Tab.Screen name="Post trip" component={PostTrip} /><Tab.Screen name="Requests" component={Requests} />
+          <><Tab.Screen name="Post trip" component={PostTrip} /><Tab.Screen name="My trips" component={MyTrips} /><Tab.Screen name="Requests" component={Requests} />
             <Tab.Screen name="Find a ride" component={Trips} /><Tab.Screen name="My bookings" component={MyBookings} /></>
         )}
         <Tab.Screen name="Account" component={Logout} />
